@@ -1,0 +1,61 @@
+
+name: Build Arbuz Client
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract source
+        run: |
+          if [ -f ArbuzClient_Standalone.zip ]; then
+            unzip -o ArbuzClient_Standalone.zip -d .
+          elif [ -f arbuz.zip ]; then
+            unzip -o arbuz.zip -d .
+          elif [ -f Source.zip ]; then
+            unzip -o Source.zip -d .
+          fi
+
+      - name: Find project
+        id: project
+        run: |
+          WRAPPER=$(find . -type f -name gradlew | head -n 1)
+
+          if [ -z "$WRAPPER" ]; then
+            echo "ERROR: gradlew not found!"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
+          DIR=$(dirname "$WRAPPER")
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build Arbuz
+        run: |
+          cd "${{ steps.project.outputs.dir }}"
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - name: Upload Arbuz Client
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arbuz-Client
+          path: "**/build/libs/*.jar"
+          if-no-files-found: error
